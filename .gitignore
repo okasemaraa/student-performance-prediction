@@ -1,0 +1,45 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ---------- Virtual environment ----------
+.venv/
+venv/
+env/
+ENV/
+
+# ---------- Jupyter ----------
+.ipynb_checkpoints/
+
+# ---------- VS Code (hanya settings.json & extensions.json yang dibagikan ke tim) ----------
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# ---------- OS / file sementara ----------
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*~
+
+# ---------- Model hasil training (dibuat ulang dengan: python -m src.train) ----------
+models/*
+!models/.gitkeep
+
+# ---------- Hasil keluaran (grafik, tabel). Dibuat ulang oleh script; hanya .gitkeep yang dilacak ----------
+outputs/*
+!outputs/.gitkeep
+
+# ---------- Dataset ----------
+# student-mat.csv TIDAK ikut di GitHub karena kepastian lisensinya belum diverifikasi.
+# Cara memperolehnya: lihat dataset/README.md
+dataset/*
+!dataset/README.md
+
+# ---------- Lainnya ----------
+.env
