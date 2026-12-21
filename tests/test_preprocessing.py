@@ -8,8 +8,11 @@ Menjalankan:
 import importlib
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
+from sklearn.exceptions import NotFittedError
+from sklearn.utils.validation import check_is_fitted
 
 from src import config
 from src.preprocessing import (
@@ -46,7 +49,7 @@ def test_file_ada(path):
 # 2. Modul src dapat diimpor
 # ------------------------------------------------------------------
 @pytest.mark.parametrize("modul", [
-    "src", "src.config", "src.preprocessing", "src.train", "src.evaluate", "src.predict",
+    "src", "src.config", "src.preprocessing", "src.eda", "src.train", "src.evaluate", "src.predict",
 ])
 def test_modul_src_bisa_diimpor(modul):
     importlib.import_module(modul)
@@ -90,11 +93,20 @@ def test_load_data_error_jika_file_tidak_ada(tmp_path):
         load_data(tmp_path / "tidak_ada.csv")
 
 
+def test_load_data_error_jika_kolom_tidak_lengkap(tmp_path):
+    csv_kurang = tmp_path / "kurang.csv"
+    csv_kurang.write_text("school;sex;G3\nGP;F;10\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_data(csv_kurang)
+
+
 def test_load_data_tidak_mengubah_dataset(df):
     # Dataset hasil EDA: tidak ada missing value, tidak ada duplikat, 38 siswa G3 = 0 (tetap dipertahankan)
     assert int(df.isnull().sum().sum()) == 0
     assert int(df.duplicated().sum()) == 0
     assert int((df[config.TARGET] == 0).sum()) == 38
+    # Outlier absences (> 20 berdasarkan IQR) juga tidak dihapus otomatis
+    assert int((df["absences"] > 20).sum()) == 15
 
 
 # ------------------------------------------------------------------
@@ -119,9 +131,19 @@ def test_skenario_tidak_valid():
         get_feature_columns("C")
 
 
-def test_split_features_target(df):
-    X, y = split_features_target(df, "B")
-    assert X.shape == (395, 30)
+def test_validasi_model_key_dan_path():
+    for key in config.MODEL_KEYS:
+        assert config.check_model_key(key) == key
+        assert config.model_path("B", key) == config.MODELS_DIR / f"B_{key}.joblib"
+    with pytest.raises(ValueError):
+        config.check_model_key("xgboost")
+
+
+@pytest.mark.parametrize("scenario,expected_cols", [("B", 30), ("A", 32)])
+def test_split_features_target(df, scenario, expected_cols):
+    X, y = split_features_target(df, scenario)
+    assert X.shape == (395, expected_cols)
+    assert config.TARGET not in X.columns
     assert y.name == "G3" and len(y) == 395
 
 
@@ -130,17 +152,57 @@ def test_train_test_split_80_20_dan_identik_antar_skenario(df):
     Xa_tr, Xa_te, ya_tr, ya_te = make_train_test_split(df, "A")
     assert len(Xb_tr) == 316 and len(Xb_te) == 79
     assert list(Xb_te.index) == list(Xa_te.index)   # data testing sama persis di kedua skenario
+    assert yb_tr.equals(ya_tr) and yb_te.equals(ya_te)
     assert set(Xb_tr.index).isdisjoint(set(Xb_te.index))
 
 
-def test_preprocessor_menghasilkan_matriks_numerik(df):
-    X_tr, X_te, _, _ = make_train_test_split(df, "B")
+def test_preprocessor_belum_di_fit_saat_dibangun():
     prep = build_preprocessor("B", scale_numeric=True)
+    with pytest.raises(NotFittedError):
+        check_is_fitted(prep)
+
+
+@pytest.mark.parametrize("scenario", ["B", "A"])
+def test_preprocessor_menghasilkan_matriks_numerik(df, scenario):
+    X_tr, X_te, _, _ = make_train_test_split(df, scenario)
+    prep = build_preprocessor(scenario, scale_numeric=True)
     hasil_train = prep.fit_transform(X_tr)   # fit hanya pada data training
     hasil_test = prep.transform(X_te)
     assert hasil_train.shape[0] == len(X_tr) and hasil_test.shape[0] == len(X_te)
     assert hasil_train.shape[1] == hasil_test.shape[1]
     assert not pd.DataFrame(hasil_train).isnull().any().any()
+    assert not pd.DataFrame(hasil_test).isnull().any().any()
+
+
+def test_preprocessor_tanpa_data_leakage_dan_skala_numerik(df):
+    X_tr, X_te, _, _ = make_train_test_split(df, "B")
+    n_num = len(config.SCENARIOS["B"]["numeric"])
+
+    # 1. scale_numeric=True: StandardScaler hanya mempelajari mean & scale dari X_train, bukan seluruh df
+    prep_scaled = build_preprocessor("B", scale_numeric=True)
+    tr_scaled = prep_scaled.fit_transform(X_tr)
+    scaler = prep_scaled.named_transformers_["num"]
+    expected_mean = X_tr[config.SCENARIOS["B"]["numeric"]].mean().to_numpy()
+    full_mean = df[config.SCENARIOS["B"]["numeric"]].mean().to_numpy()
+    assert np.allclose(scaler.mean_, expected_mean)
+    assert not np.allclose(scaler.mean_, full_mean)
+    assert np.allclose(tr_scaled[:, :n_num].mean(axis=0), 0.0, atol=1e-7)
+
+    # 2. scale_numeric=False: fitur numerik tetap bernilai asli (passthrough)
+    prep_unscaled = build_preprocessor("B", scale_numeric=False)
+    tr_unscaled = prep_unscaled.fit_transform(X_tr)
+    assert np.allclose(tr_unscaled[:, :n_num], X_tr[config.SCENARIOS["B"]["numeric"]].to_numpy())
+
+    # 3. Kategori tak dikenal saat transform diabaikan tanpa error & tidak bocor dari data test
+    X_unknown = X_te.iloc[:1].copy()
+    X_unknown["school"] = "KATEGORI_BARU"
+    transformed_unknown = prep_scaled.transform(X_unknown)
+    assert transformed_unknown.shape[1] == tr_scaled.shape[1]
+
+    # 4. Kolom non-fitur (mis. G3 jika ikut terbawa) otomatis dibuang (remainder="drop")
+    X_with_target = X_te.copy()
+    X_with_target[config.TARGET] = 10
+    assert prep_scaled.transform(X_with_target).shape[1] == tr_scaled.shape[1]
 
 
 # ------------------------------------------------------------------
