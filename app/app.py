@@ -2,9 +2,9 @@
 app/app.py : antarmuka Streamlit.
 
 Pemilik file : Anggota 3 (Application & Documentation Developer).
-STATUS       : Tahap A3-02 (pilihan skenario dan model).
-               Prediksi BELUM terhubung: integrasi predict_grade menunggu Anggota 2 (A2-08)
-               dan dikerjakan di A3-04.
+STATUS       : Tahap A3-03 (penanganan error). Form dan pilihan skenario/model sudah ada.
+               predict_grade dipanggil, tetapi implementasinya milik Anggota 2 (A2-08); selama
+               belum ada, aplikasi menampilkan pesan "model belum tersedia", bukan angka.
 
 Jalankan dari folder utama project:
     streamlit run app/app.py
@@ -25,6 +25,7 @@ from src.config import (  # noqa: E402
     SCENARIOS,
     check_scenario,
 )
+from src.predict import predict_grade  # noqa: E402
 
 DEFAULT_SCENARIO = "B"          # Skenario B = eksperimen utama
 DEFAULT_MODEL = "random_forest"  # sama dengan default predict_grade
@@ -58,6 +59,23 @@ def feature_names(scenario: str) -> list[str]:
     # Bila config menambah fitur yang belum ada di DISPLAY_ORDER, tetap ditampilkan (di akhir).
     leftover = sorted(wanted - set(ordered))
     return ordered + leftover
+
+
+def run_prediction(student: dict, scenario: str, model_key: str):
+    """Panggil predict_grade dan ubah error kontrak menjadi pesan untuk pengguna.
+
+    Mengembalikan (nilai, None) bila berhasil atau (None, pesan_error) bila gagal.
+    Tidak pernah mengembalikan angka pengganti.
+    """
+    try:
+        return predict_grade(student, scenario=scenario, model_key=model_key), None
+    except (NotImplementedError, FileNotFoundError):
+        return None, (
+            "Model belum tersedia. Model untuk skenario "
+            f"{scenario} dan {MODEL_LABELS[model_key]} belum diimplementasikan atau belum dilatih."
+        )
+    except ValueError as exc:
+        return None, f"Input tidak valid: {exc}"
 
 
 def render_input(name: str, scenario: str):
@@ -130,11 +148,14 @@ st.caption(f"{len(feature_names(scenario))} fitur input")
 submitted, student = render_form(scenario)
 
 if submitted:
-    # Prediksi belum terhubung (tahap A3-04). Tidak ada angka prediksi yang ditampilkan.
-    st.info(
-        "Input diterima, tetapi prediksi belum tersedia: integrasi predict_grade menunggu "
-        "implementasi dari Anggota 2."
-    )
-    with st.expander("Data yang akan dikirim ke predict_grade"):
+    value, error = run_prediction(student, scenario, model_key)
+    if error is not None:
+        if error.startswith("Input tidak valid"):
+            st.error(error)
+        else:
+            st.warning(error)
+    else:
+        st.success(f"Prediksi nilai akhir (G3): {value:.1f} dari 20")
+    with st.expander("Data yang dikirim ke predict_grade"):
         st.write(f"Skenario: {scenario} · Model: {model_key}")
         st.json(student)
