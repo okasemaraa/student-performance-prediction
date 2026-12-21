@@ -6,29 +6,29 @@ Tugas Besar mata kuliah Machine Learning (kelompok 3 orang).
 
 ## Deskripsi
 
-Aplikasi Machine Learning berbasis **Regression** untuk memprediksi nilai akhir siswa (**G3**, skala 0-20) berdasarkan
-faktor akademik dan sosial, menggunakan dataset *Student Performance* dari UCI Machine Learning Repository.
+Aplikasi Machine Learning berbasis **Regression** untuk memprediksi nilai akhir siswa (**G3**, skala 0–20) berdasarkan faktor akademik dan sosial, menggunakan dataset *Student Performance* dari UCI Machine Learning Repository.
 
 ## Tujuan
 
-1. Membangun dan membandingkan tiga model regresi untuk memprediksi G3.
-2. Menguji dua skenario fitur untuk melihat seberapa besar pengaruh nilai periode sebelumnya (G1 dan G2).
-3. Menyediakan aplikasi Streamlit untuk mencoba prediksi.
+1. Membangun dan membandingkan tiga algoritma regresi (Linear Regression, Decision Tree Regressor, dan Random Forest Regressor).
+2. Memprediksi nilai akhir siswa (`G3`) pada skala 0–20.
+3. Menguji dan membandingkan dua skenario fitur, yaitu Skenario B (utama, tanpa `G1` dan `G2`) dan Skenario A (pembanding, dengan `G1` dan `G2`).
+4. Mengembangkan antarmuka aplikasi prediksi berbasis web menggunakan Streamlit.
 
 ## Dataset
 
-- File: `student-mat.csv` (mata pelajaran Matematika), 395 baris x 33 kolom, pemisah `;`
-- Sumber: https://archive.ics.uci.edu/dataset/320/student+performance
-- Target: `G3`
-- Hasil EDA: tidak ada missing value, tidak ada duplikat, 38 siswa dengan G3 = 0 (tetap dipertahankan)
-- **File CSV tidak ikut di Git.** Cara memperolehnya ada di [`dataset/README.md`](dataset/README.md)
+- **File:** `student-mat.csv` (mata pelajaran Matematika), 395 baris x 33 kolom (16 kolom numerik, 17 kolom kategorikal), pemisah titik koma (`;`).
+- **Sumber:** https://archive.ics.uci.edu/dataset/320/student+performance
+- **Target prediksi:** `G3` (nilai akhir siswa, skala 0–20).
+- **Hasil EDA:** tidak ada *missing value*, tidak ada data duplikat, dan terdapat 38 siswa dengan `G3 = 0` serta 15 outlier `absences` (berdasarkan aturan IQR) yang seluruhnya tetap dipertahankan.
+- **File CSV tidak ikut disimpan di Git.** Petunjuk pengunduhan dan penempatan file tersedia di [`dataset/README.md`](dataset/README.md).
 
 ## Skenario eksperimen
 
 | Skenario | Peran | Fitur |
 |---|---|---|
-| **B** | Eksperimen **utama** | 30 fitur sosial, keluarga, kebiasaan belajar, dan karakteristik siswa (tanpa G1 dan G2) |
-| **A** | Eksperimen **pembanding** | Fitur Skenario B + G1 + G2 (32 fitur) |
+| **B** | Eksperimen **utama** | 30 fitur sosial, keluarga, kebiasaan belajar, dan karakteristik siswa (tanpa `G1` dan `G2`) |
+| **A** | Eksperimen **pembanding** | Fitur Skenario B + `G1` + `G2` (32 fitur) |
 
 ## Algoritma
 
@@ -38,31 +38,35 @@ faktor akademik dan sosial, menggunakan dataset *Student Performance* dari UCI M
 
 ## Teknologi
 
-Python, Pandas, NumPy, Scikit-learn, Matplotlib, Seaborn, Streamlit, Git dan GitHub.
+Python, Pandas, NumPy, Scikit-learn, Matplotlib, Seaborn, Joblib, Pytest, Streamlit, Git, dan GitHub.
 
 ## Struktur folder
 
-```
+```text
 student-performance-prediction/
 ├── dataset/              # student-mat.csv (tidak di-Git) + README cara unduh
-├── notebooks/eda.ipynb   # kerangka EDA (Anggota 1)
+├── notebooks/
+│   └── eda.ipynb         # notebook Exploratory Data Analysis lengkap (Anggota 1)
 ├── src/
 │   ├── __init__.py
-│   ├── config.py         # konstanta bersama: path, fitur, skenario, nama model, FEATURE_SPECS
-│   ├── preprocessing.py  # memuat dan menyiapkan data
-│   ├── eda.py            # script EDA dari Tahap 2
-│   ├── train.py          # pelatihan model
-│   ├── evaluate.py       # evaluasi model
-│   └── predict.py        # prediksi satu siswa
-├── models/               # model terlatih (tidak di-Git)
-├── outputs/              # grafik dan tabel hasil (tidak di-Git)
-├── app/app.py            # antarmuka Streamlit
+│   ├── config.py         # konfigurasi terpusat: path, fitur, skenario, model, FEATURE_SPECS
+│   ├── preprocessing.py  # pemuatan data, pembagian dataset (80:20), dan preprocessing
+│   ├── eda.py            # script EDA terstruktur (menghasilkan grafik & laporan ke outputs/)
+│   ├── train.py          # pelatihan model (pekerjaan Anggota 2 — kerangka kontrak)
+│   ├── evaluate.py       # evaluasi model (pekerjaan Anggota 2 — kerangka kontrak)
+│   └── predict.py        # prediksi satu siswa (pekerjaan Anggota 2 — kerangka kontrak)
+├── models/               # model terlatih .joblib (tidak di-Git; saat ini hanya .gitkeep)
+├── outputs/              # grafik dan tabel hasil (tidak di-Git; grafik EDA dapat dibuat ulang)
+├── app/
+│   └── app.py            # antarmuka Streamlit (pekerjaan Anggota 3 — halaman status awal)
 ├── docs/
 │   ├── KONTRAK_MODUL.md  # kontrak input/output antarmodul
-│   ├── laporan/
-│   └── screenshots/
-├── tests/test_preprocessing.py
-├── .github/PULL_REQUEST_TEMPLATE.md
+│   ├── laporan/          # dokumen laporan (Anggota 3 — saat ini hanya .gitkeep)
+│   └── screenshots/      # tangkapan layar aplikasi (Anggota 3 — saat ini hanya .gitkeep)
+├── tests/
+│   └── test_preprocessing.py  # pengujian struktur proyek, config, preprocessing, dan anti-leakage
+├── .github/
+│   └── PULL_REQUEST_TEMPLATE.md
 ├── .vscode/              # pengaturan VS Code yang dibagikan
 ├── .gitignore
 ├── pytest.ini
@@ -71,84 +75,102 @@ student-performance-prediction/
 └── CONTRIBUTING.md
 ```
 
-Perubahan dari struktur awal yang disepakati: ditambah `src/config.py` (agar nama kolom dan skenario tidak
-didefinisikan ulang di tiap file), `src/eda.py`, `pytest.ini`, `.vscode/`, `.github/`, dan `docs/KONTRAK_MODUL.md`.
+Catatan penambahan terhadap struktur awal yang disepakati: ditambahkan `src/config.py` (agar definisi fitur dan skenario terpusat), `src/eda.py`, `pytest.ini`, `.vscode/`, `.github/`, dan `docs/KONTRAK_MODUL.md`.
 
-## Instalasi
+## Instalasi dan environment
 
-Prasyarat: Python 3.11 (atau versi lain yang didukung library), Git, VS Code.
+Prasyarat: Python (pada `requirements.txt` ditargetkan Python 3.11 atau versi lain yang didukung library; environment `.venv` yang terverifikasi di workspace ini menggunakan Python 3.13.0), Git, dan VS Code.
 
 ```bash
-# 1. Masuk ke folder project
+# 1. Masuk ke folder utama proyek
 cd student-performance-prediction
 
 # 2. Buat virtual environment
 python -m venv .venv
 
-# 3. Aktifkan
+# 3. Aktifkan virtual environment
 #    Windows (PowerShell) : .venv\Scripts\Activate.ps1
 #    Windows (CMD)        : .venv\Scripts\activate.bat
 #    macOS / Linux        : source .venv/bin/activate
 
-# 4. Periksa versi Python
+# 4. Periksa versi Python pada virtual environment aktif
 python --version
 
-# 5. Instal dependency
+# 5. Instal seluruh dependency
 pip install -r requirements.txt
 
-# 6. Letakkan dataset di dataset/student-mat.csv (lihat dataset/README.md)
+# 6. Unduh dan letakkan dataset di dataset/student-mat.csv (lihat dataset/README.md)
 ```
 
-Di VS Code: tekan `Ctrl+Shift+P`, pilih **Python: Select Interpreter**, lalu pilih `.venv`.
+Di VS Code: tekan `Ctrl+Shift+P`, pilih **Python: Select Interpreter**, lalu pilih interpreter `.venv` milik proyek.
 
-## Cara menjalankan
+## Cara menjalankan proyek
+
+Jalankan seluruh perintah berikut dari folder utama proyek setelah virtual environment `.venv` diaktifkan:
 
 ```bash
-# Pengujian awal
+# Menjalankan pengujian preprocessing dan struktur proyek
 python -m pytest -v
 
-# EDA (hasil grafik masuk ke outputs/)
+# Menjalankan script EDA (menghasilkan outputs/eda_report.txt dan 8 grafik PNG di outputs/)
 python -m src.eda
 
-# Melatih model (BELUM TERSEDIA, tugas Anggota 2)
+# Melatih model (MASIH DALAM PENGEMBANGAN — tugas Anggota 2, saat ini NotImplementedError)
 python -m src.train
 
-# Evaluasi (BELUM TERSEDIA, tugas Anggota 2)
+# Mengevaluasi model (MASIH DALAM PENGEMBANGAN — tugas Anggota 2, saat ini NotImplementedError)
 python -m src.evaluate
 
-# Aplikasi Streamlit (baru menampilkan halaman status, tugas Anggota 3)
+# Menjalankan aplikasi Streamlit (MASIH DALAM PENGEMBANGAN — tugas Anggota 3, baru menampilkan halaman status)
 streamlit run app/app.py
 ```
 
-Jalankan semua perintah dari folder utama project.
+Catatan:
+- Notebook [`notebooks/eda.ipynb`](notebooks/eda.ipynb) dapat dibuka di VS Code dengan kernel `.venv`. Verifikasi interaktif melalui Jupyter *Restart Kernel & Run All* belum dilakukan secara langsung karena paket `jupyter`/`nbconvert` tidak tercantum di [`requirements.txt`](requirements.txt).
+- Perintah `python -m src.train` dan `python -m src.evaluate` belum berfungsi karena modulnya masih berupa kerangka kontrak (`NotImplementedError`).
+- Perintah `streamlit run app/app.py` belum diuji eksekusinya pada audit terbaru; kode [`app/app.py`](app/app.py) saat ini baru menampilkan halaman status.
 
 ## Pembagian anggota kelompok
 
-| Anggota | Peran | Branch | Tanggung jawab utama |
-|---|---|---|---|
-| Anggota 1: [isi nama] | Project Lead & Data Preparation | `feat/data-preprocessing` | Repository, struktur, environment, dataset, EDA, preprocessing, integrasi |
-| Anggota 2: [isi nama] | Machine Learning Engineer | `feat/model-training` | Tiga algoritma, eksperimen Skenario A dan B, training, evaluasi, simpan model |
-| Anggota 3: [isi nama] | Application & Documentation Developer | `feat/streamlit-interface` | Streamlit, form prediksi, visualisasi, laporan, screenshot |
+| No. | Nama | NIM | Peran | Branch | Tanggung jawab utama |
+|---|---|---|---|---|---|
+| 1 | I Putu Oka Semara Putra | 2505551169 | Project Lead & Data Preparation | `feat/data-preprocessing` | Repository, struktur, environment, dataset, EDA, preprocessing, pengujian, integrasi |
+| 2 | Ni Putu Niniek Anjaswari | 2505551170 | Machine Learning Engineer | `feat/model-training` | Tiga algoritma regresi, eksperimen Skenario A dan B, training, evaluasi, simpan model |
+| 3 | Anak Agung Ayu Alisha Maheswari | 2505551063 | Application & Documentation Developer | `feat/streamlit-interface` | Antarmuka Streamlit, form prediksi, visualisasi hasil, laporan, screenshot |
 
-Aturan kolaborasi lengkap: [`CONTRIBUTING.md`](CONTRIBUTING.md). Kontrak antarmodul: [`docs/KONTRAK_MODUL.md`](docs/KONTRAK_MODUL.md).
+Aturan kolaborasi lengkap tersedia di [`CONTRIBUTING.md`](CONTRIBUTING.md), sedangkan kontrak antarmodul terdokumentasi di [`docs/KONTRAK_MODUL.md`](docs/KONTRAK_MODUL.md).
 
 ## Status pengembangan
 
-| Komponen | Status |
-|---|---|
-| Struktur project, konfigurasi, dokumentasi | Selesai |
-| `src/config.py` (konstanta, skenario, FEATURE_SPECS) | Selesai, diuji |
-| `src/preprocessing.py` (load, split, preprocessor) | Implementasi dasar selesai, diuji |
-| `src/eda.py` | Selesai (hasil dari Tahap 2) |
-| `notebooks/eda.ipynb` | Kerangka awal |
-| `src/train.py` | **Belum diimplementasikan** (kontrak saja) |
-| `src/evaluate.py` | **Belum diimplementasikan** (kontrak saja) |
-| `src/predict.py` | **Belum diimplementasikan** (kontrak saja) |
-| `app/app.py` | **Belum diimplementasikan** (hanya halaman status) |
-| Model terlatih dan hasil evaluasi | **Belum ada** |
-| Laporan | Belum dimulai |
+### Anggota 1 — Project Lead & Data Preparation (`feat/data-preprocessing`, ter-merge ke `main` hingga PR #2)
+
+| Komponen | Status | Keterangan terverifikasi |
+|---|---|---|
+| Struktur repository, konfigurasi, & dokumentasi | **Selesai** | `CONTRIBUTING.md`, `docs/KONTRAK_MODUL.md`, `dataset/README.md`, `.gitignore`, `pytest.ini`, `requirements.txt`, `.vscode/`, `.github/` tersedia |
+| Pengelolaan dataset | **Selesai** | Panduan pengunduhan tersedia; validasi struktur `student-mat.csv` (395 x 33) lulus uji |
+| [`src/config.py`](src/config.py) | **Selesai, teruji** | Konstanta path, Skenario A/B, `MODEL_KEYS`, `RANDOM_STATE`, `TEST_SIZE`, `FEATURE_SPECS` |
+| [`src/preprocessing.py`](src/preprocessing.py) | **Selesai, teruji** | `load_data`, `get_feature_columns`, `split_features_target`, `build_preprocessor`, `make_train_test_split` |
+| [`src/eda.py`](src/eda.py) | **Selesai** | Script EDA menghasilkan `outputs/eda_report.txt` dan 8 grafik di `outputs/` |
+| [`notebooks/eda.ipynb`](notebooks/eda.ipynb) | **Selesai** (di-commit `b9f2db0`, PR #2 ke `main`) | Notebook EDA 15 bagian; verifikasi interaktif *Jupyter Restart & Run All* belum dilakukan secara langsung |
+| [`tests/test_preprocessing.py`](tests/test_preprocessing.py) | **Selesai, teruji** | `56 passed` pada pengujian `pytest -v` (mencakup struktur, loading, skenario, preprocessing, dan anti-data-leakage) |
+
+### Anggota 2 — Machine Learning Engineer (`feat/model-training`)
+
+| Komponen | Status | Bukti pada repository |
+|---|---|---|
+| [`src/train.py`](src/train.py) | **Belum diimplementasikan** | Branch `feat/model-training` masih pada commit awal `c121061`; fungsi masih melempar `NotImplementedError` |
+| [`src/evaluate.py`](src/evaluate.py) | **Belum diimplementasikan** | Hanya berisi kerangka kontrak fungsi (`NotImplementedError`) |
+| [`src/predict.py`](src/predict.py) | **Belum diimplementasikan** | Hanya berisi kerangka kontrak fungsi (`NotImplementedError`) |
+| Model terlatih (`models/`) & tabel evaluasi (`outputs/metrics_*.csv`) | **Belum ada** | Folder `models/` hanya berisi `.gitkeep`; belum ada file `.joblib` maupun `metrics_*.csv` |
+
+### Anggota 3 — Application & Documentation Developer (`feat/streamlit-interface`)
+
+| Komponen | Status | Bukti pada repository |
+|---|---|---|
+| [`app/app.py`](app/app.py) | **Belum diimplementasikan penuh** | Branch `feat/streamlit-interface` masih pada commit awal `c121061`; baru menampilkan halaman status awal |
+| `docs/laporan/` & `docs/screenshots/` | **Belum dimulai** | Kedua folder baru berisi `.gitkeep` |
 
 ## Sumber dataset
 
-P. Cortez dan A. Silva, 2008, *Using Data Mining to Predict Secondary School Student Performance*.
+P. Cortez dan A. Silva, 2008, *Using Data Mining to Predict Secondary School Student Performance*.  
 UCI Machine Learning Repository: https://archive.ics.uci.edu/dataset/320/student+performance
