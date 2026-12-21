@@ -2,8 +2,9 @@
 app/app.py : antarmuka Streamlit.
 
 Pemilik file : Anggota 3 (Application & Documentation Developer).
-STATUS       : Tahap A3-01 (form input dari FEATURE_SPECS). Prediksi BELUM terhubung:
-               integrasi predict_grade menunggu Anggota 2 (A2-08) dan dikerjakan di A3-04.
+STATUS       : Tahap A3-02 (pilihan skenario dan model).
+               Prediksi BELUM terhubung: integrasi predict_grade menunggu Anggota 2 (A2-08)
+               dan dikerjakan di A3-04.
 
 Jalankan dari folder utama project:
     streamlit run app/app.py
@@ -17,10 +18,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import streamlit as st  # noqa: E402
 
-from src.config import FEATURE_SPECS, SCENARIOS, check_scenario  # noqa: E402
+from src.config import (  # noqa: E402
+    FEATURE_SPECS,
+    MODEL_KEYS,
+    MODEL_LABELS,
+    SCENARIOS,
+    check_scenario,
+)
 
-# Skenario yang dipakai form. Pemilihan skenario oleh pengguna dibuat di tahap A3-02.
-DEFAULT_SCENARIO = "B"
+DEFAULT_SCENARIO = "B"          # Skenario B = eksperimen utama
+DEFAULT_MODEL = "random_forest"  # sama dengan default predict_grade
+
+# Urutan tampilan form = urutan kolom di student-mat.csv (diperiksa dari header CSV).
+# Hanya mengatur urutan; daftar fitur tiap skenario tetap dari SCENARIOS di config.py.
+DISPLAY_ORDER = [
+    "school", "sex", "age", "address", "famsize", "Pstatus", "Medu", "Fedu", "Mjob", "Fjob",
+    "reason", "guardian", "traveltime", "studytime", "failures", "schoolsup", "famsup", "paid",
+    "activities", "nursery", "higher", "internet", "romantic", "famrel", "freetime", "goout",
+    "Dalc", "Walc", "health", "absences", "G1", "G2",
+]
 
 # Nilai awal form (hanya untuk tampilan, bukan data siswa). Fitur yang tidak ada di sini
 # memakai nilai minimum dari FEATURE_SPECS atau pilihan pertama.
@@ -35,9 +51,13 @@ FORM_DEFAULTS = {
 
 
 def feature_names(scenario: str) -> list[str]:
-    """Nama fitur untuk satu skenario, diambil dari SCENARIOS di config.py (kategorikal dulu, lalu numerik)."""
+    """Nama fitur satu skenario (dari SCENARIOS di config.py), diurutkan seperti kolom dataset."""
     check_scenario(scenario)
-    return list(SCENARIOS[scenario]["categorical"]) + list(SCENARIOS[scenario]["numeric"])
+    wanted = set(SCENARIOS[scenario]["categorical"]) | set(SCENARIOS[scenario]["numeric"])
+    ordered = [name for name in DISPLAY_ORDER if name in wanted]
+    # Bila config menambah fitur yang belum ada di DISPLAY_ORDER, tetap ditampilkan (di akhir).
+    leftover = sorted(wanted - set(ordered))
+    return ordered + leftover
 
 
 def render_input(name: str, scenario: str):
@@ -71,10 +91,12 @@ def render_form(scenario: str):
     names = feature_names(scenario)
     student = {}
     with st.form(f"form_{scenario}"):
-        left, right = st.columns(2)
-        for i, name in enumerate(names):
-            with (left if i % 2 == 0 else right):
-                student[name] = render_input(name, scenario)
+        # Satu pasang kolom per baris, supaya tiap baris sejajar walau label berbeda panjang.
+        for start in range(0, len(names), 2):
+            cols = st.columns(2)
+            for col, name in zip(cols, names[start:start + 2]):
+                with col:
+                    student[name] = render_input(name, scenario)
         submitted = st.form_submit_button("Prediksi nilai akhir")
     return submitted, student
 
@@ -86,9 +108,26 @@ st.write(
     "Prediksi nilai akhir siswa (G3, skala 0-20) berdasarkan faktor akademik dan sosial "
     "menggunakan dataset Student Performance (UCI)."
 )
-st.caption(SCENARIOS[DEFAULT_SCENARIO]["nama"])
+# Pilihan skenario dan model ada DI LUAR st.form agar form langsung berganti saat skenario diubah.
+pick_scenario, pick_model = st.columns(2)
+with pick_scenario:
+    scenario = st.selectbox(
+        "Skenario",
+        list(SCENARIOS),
+        index=list(SCENARIOS).index(DEFAULT_SCENARIO),
+        format_func=lambda key: SCENARIOS[key]["nama"],
+    )
+with pick_model:
+    model_key = st.selectbox(
+        "Model",
+        list(MODEL_KEYS),
+        index=list(MODEL_KEYS).index(DEFAULT_MODEL),
+        format_func=lambda key: MODEL_LABELS[key],
+    )
 
-submitted, student = render_form(DEFAULT_SCENARIO)
+st.caption(f"{len(feature_names(scenario))} fitur input")
+
+submitted, student = render_form(scenario)
 
 if submitted:
     # Prediksi belum terhubung (tahap A3-04). Tidak ada angka prediksi yang ditampilkan.
@@ -96,5 +135,6 @@ if submitted:
         "Input diterima, tetapi prediksi belum tersedia: integrasi predict_grade menunggu "
         "implementasi dari Anggota 2."
     )
-    with st.expander("Data input yang akan dikirim ke predict_grade"):
+    with st.expander("Data yang akan dikirim ke predict_grade"):
+        st.write(f"Skenario: {scenario} · Model: {model_key}")
         st.json(student)
