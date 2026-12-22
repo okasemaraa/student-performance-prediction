@@ -2,9 +2,11 @@
 app/app.py : antarmuka Streamlit.
 
 Pemilik file : Anggota 3 (Application & Documentation Developer).
-STATUS       : Tahap A3-04 (integrasi predict_grade dan tampilan hasil). Form, pilihan
-               skenario/model, dan penanganan error sudah ada. Angka hanya berasal dari
-               src.predict.predict_grade; bila model belum ada, tampil "model belum tersedia".
+STATUS       : Tahap A3-06 (informasi model). Tab "Prediksi": pilihan skenario/model, informasi
+               model, form, penanganan error; angka prediksi hanya dari
+               src.predict.predict_grade. Tab "Evaluasi model": tabel dan grafik dibaca dari
+               outputs/metrics_A.csv dan metrics_B.csv (hasil src.evaluate); bila file belum ada,
+               tampil pesan, bukan angka.
 
 Jalankan dari folder utama project:
     streamlit run app/app.py
@@ -16,13 +18,18 @@ from pathlib import Path
 # Streamlit hanya menambahkan folder app/ ke sys.path; tambahkan folder utama agar `import src...` bisa.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import matplotlib.pyplot as plt  # noqa: E402
+import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from src.config import (  # noqa: E402
     FEATURE_SPECS,
     MODEL_KEYS,
     MODEL_LABELS,
+    OUTPUTS_DIR,
     SCENARIOS,
+    TARGET,
+    TEST_SIZE,
     check_scenario,
 )
 from src.predict import predict_grade  # noqa: E402
@@ -119,6 +126,114 @@ def render_form(scenario: str):
     return submitted, student
 
 
+REQUIRED_METRIC_COLUMNS = ["model", "MAE", "MSE", "RMSE", "R2"]
+
+# Nama metrik -> (label, arah yang lebih baik)
+METRIC_INFO = {
+    "R2": ("R²", "lebih tinggi lebih baik"),
+    "MAE": ("MAE", "lebih rendah lebih baik"),
+    "MSE": ("MSE", "lebih rendah lebih baik"),
+    "RMSE": ("RMSE", "lebih rendah lebih baik"),
+}
+
+
+def load_metrics(scenario: str):
+    """Baca outputs/metrics_<skenario>.csv. Mengembalikan (DataFrame, None) atau (None, pesan)."""
+    check_scenario(scenario)
+    path = OUTPUTS_DIR / f"metrics_{scenario}.csv"
+    if not path.exists():
+        return None, (
+            f"Tabel metrik Skenario {scenario} belum tersedia. "
+            "Jalankan `python -m src.train` lalu `python -m src.evaluate` terlebih dahulu."
+        )
+    try:
+        df = pd.read_csv(path)
+    except Exception as exc:  # file rusak/kosong: tampilkan pesan, jangan menebak isinya
+        return None, f"File {path.name} tidak bisa dibaca: {exc}"
+    missing = [col for col in REQUIRED_METRIC_COLUMNS if col not in df.columns]
+    if missing:
+        return None, f"File {path.name} tidak memiliki kolom: {missing}."
+    return df, None
+
+
+def render_model_info(scenario: str, model_key: str):
+    """Ringkasan skenario dan model terpilih. Metrik hanya tampil bila metrics_<skenario>.csv nyata ada."""
+    with st.expander("Informasi model terpilih"):
+        st.markdown(
+            f"- **Skenario:** {SCENARIOS[scenario]['nama']}\n"
+            f"- **Jumlah fitur:** {len(feature_names(scenario))}\n"
+            f"- **Algoritma:** {MODEL_LABELS[model_key]}\n"
+            f"- **Target:** {TARGET} (nilai akhir siswa, skala 0-20)"
+        )
+        df, problem = load_metrics(scenario)
+        if problem is not None:
+            st.caption("Metrik model ini belum tersedia. Jalankan `python -m src.evaluate` terlebih dahulu.")
+            return
+        row = df[df["model"] == model_key]
+        if row.empty:
+            st.caption("Metrik untuk model ini tidak ditemukan di file hasil evaluasi.")
+            return
+        row = row.iloc[0]
+        col_mae, col_rmse, col_r2 = st.columns(3)
+        col_mae.metric("MAE", f"{row['MAE']:.3f}")
+        col_rmse.metric("RMSE", f"{row['RMSE']:.3f}")
+        col_r2.metric("R²", f"{row['R2']:.3f}")
+        st.caption(f"Metrik dihitung pada data uji ({int(TEST_SIZE * 100)}% data), dari outputs/metrics_{scenario}.csv.")
+
+
+def render_metrics_chart(frames: dict, metric: str):
+    """Bagan batang berkelompok: satu kelompok per model, satu batang per skenario."""
+    models = [key for key in MODEL_KEYS if any(key in df["model"].values for df in frames.values())]
+    width = 0.8 / len(frames)
+    fig, ax = plt.subplots(figsize=(7, 4))
+    for i, (sc, df) in enumerate(frames.items()):
+        values = df.set_index("model")[metric]
+        heights = [float(values[key]) if key in values.index else 0.0 for key in models]
+        positions = [x + (i - (len(frames) - 1) / 2) * width for x in range(len(models))]
+        bars = ax.bar(positions, heights, width=width, label=f"Skenario {sc}")
+        ax.bar_label(bars, fmt="%.2f", fontsize=8, padding=2)
+    ax.set_xticks(range(len(models)))
+    ax.set_xticklabels([MODEL_LABELS[key] for key in models], fontsize=9)
+    ax.axhline(0, color="black", linewidth=0.8)
+    label, direction = METRIC_INFO[metric]
+    ax.set_ylabel(label)
+    ax.set_title(f"{label} per model ({direction})")
+    ax.margins(y=0.15)  # ruang untuk label angka di atas/bawah batang
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=len(frames), frameon=False)
+    fig.tight_layout()
+    st.pyplot(fig)
+    plt.close(fig)
+
+
+def render_metrics():
+    """Tab evaluasi: tabel tiap skenario dan bagan perbandingan, semua dari file metrics_*.csv."""
+    st.caption(
+        "Hasil evaluasi pada data uji (20% data), dibaca dari outputs/metrics_*.csv. "
+        "R² mendekati 0 atau negatif berarti model tidak lebih baik daripada menebak nilai rata-rata."
+    )
+    frames = {}
+    for sc in SCENARIOS:
+        st.subheader(SCENARIOS[sc]["nama"])
+        df, problem = load_metrics(sc)
+        if problem:
+            st.info(problem)
+            continue
+        table = df.copy()
+        table["model"] = table["model"].map(lambda key: MODEL_LABELS.get(key, key))
+        st.dataframe(table.rename(columns={"model": "Model"}).round(4), hide_index=True)
+        frames[sc] = df
+
+    if not frames:
+        return
+    metric = st.selectbox(
+        "Metrik untuk dibandingkan",
+        list(METRIC_INFO),
+        index=list(METRIC_INFO).index("R2"),
+        format_func=lambda m: f"{METRIC_INFO[m][0]} ({METRIC_INFO[m][1]})",
+    )
+    render_metrics_chart(frames, metric)
+
+
 st.set_page_config(page_title="Student Performance Prediction", layout="centered")
 
 st.title("Student Performance Prediction")
@@ -126,37 +241,44 @@ st.write(
     "Prediksi nilai akhir siswa (G3, skala 0-20) berdasarkan faktor akademik dan sosial "
     "menggunakan dataset Student Performance (UCI)."
 )
-# Pilihan skenario dan model ada DI LUAR st.form agar form langsung berganti saat skenario diubah.
-pick_scenario, pick_model = st.columns(2)
-with pick_scenario:
-    scenario = st.selectbox(
-        "Skenario",
-        list(SCENARIOS),
-        index=list(SCENARIOS).index(DEFAULT_SCENARIO),
-        format_func=lambda key: SCENARIOS[key]["nama"],
-    )
-with pick_model:
-    model_key = st.selectbox(
-        "Model",
-        list(MODEL_KEYS),
-        index=list(MODEL_KEYS).index(DEFAULT_MODEL),
-        format_func=lambda key: MODEL_LABELS[key],
-    )
+tab_predict, tab_eval = st.tabs(["Prediksi", "Evaluasi model"])
 
-st.caption(f"{len(feature_names(scenario))} fitur input")
+with tab_predict:
+    # Pilihan skenario dan model ada DI LUAR st.form agar form langsung berganti saat skenario diubah.
+    pick_scenario, pick_model = st.columns(2)
+    with pick_scenario:
+        scenario = st.selectbox(
+            "Skenario",
+            list(SCENARIOS),
+            index=list(SCENARIOS).index(DEFAULT_SCENARIO),
+            format_func=lambda key: SCENARIOS[key]["nama"],
+        )
+    with pick_model:
+        model_key = st.selectbox(
+            "Model",
+            list(MODEL_KEYS),
+            index=list(MODEL_KEYS).index(DEFAULT_MODEL),
+            format_func=lambda key: MODEL_LABELS[key],
+        )
 
-submitted, student = render_form(scenario)
+    render_model_info(scenario, model_key)
+    st.caption(f"{len(feature_names(scenario))} fitur input")
 
-if submitted:
-    value, error = run_prediction(student, scenario, model_key)
-    if error is not None:
-        if error.startswith("Input tidak valid"):
-            st.error(error)
+    submitted, student = render_form(scenario)
+
+    if submitted:
+        value, error = run_prediction(student, scenario, model_key)
+        if error is not None:
+            if error.startswith("Input tidak valid"):
+                st.error(error)
+            else:
+                st.warning(error)
         else:
-            st.warning(error)
-    else:
-        st.success(f"Prediksi nilai akhir (G3): {value:.1f} dari 20")
-        st.caption(f"{SCENARIOS[scenario]['nama']} · {MODEL_LABELS[model_key]}")
-    with st.expander("Data yang dikirim ke predict_grade"):
-        st.write(f"Skenario: {scenario} · Model: {model_key}")
-        st.json(student)
+            st.success(f"Prediksi nilai akhir (G3): {value:.1f} dari 20")
+            st.caption(f"{SCENARIOS[scenario]['nama']} · {MODEL_LABELS[model_key]}")
+        with st.expander("Data yang dikirim ke predict_grade"):
+            st.write(f"Skenario: {scenario} · Model: {model_key}")
+            st.json(student)
+
+with tab_eval:
+    render_metrics()
