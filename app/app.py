@@ -2,9 +2,9 @@
 app/app.py : antarmuka Streamlit.
 
 Pemilik file : Anggota 3 (Application & Documentation Developer).
-STATUS       : Tahap A3-03 (penanganan error). Form dan pilihan skenario/model sudah ada.
-               predict_grade dipanggil, tetapi implementasinya milik Anggota 2 (A2-08); selama
-               belum ada, aplikasi menampilkan pesan "model belum tersedia", bukan angka.
+STATUS       : Tahap A3-04 (integrasi predict_grade dan tampilan hasil). Form, pilihan
+               skenario/model, dan penanganan error sudah ada. Angka hanya berasal dari
+               src.predict.predict_grade; bila model belum ada, tampil "model belum tersedia".
 
 Jalankan dari folder utama project:
     streamlit run app/app.py
@@ -156,6 +156,7 @@ if submitted:
             st.warning(error)
     else:
         st.success(f"Prediksi nilai akhir (G3): {value:.1f} dari 20")
+        st.caption(f"{SCENARIOS[scenario]['nama']} · {MODEL_LABELS[model_key]}")
     with st.expander("Data yang dikirim ke predict_grade"):
         st.write(f"Skenario: {scenario} · Model: {model_key}")
         st.json(student)
