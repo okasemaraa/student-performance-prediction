@@ -114,14 +114,86 @@ def test_form_skenario_b_sesuai_feature_specs():
 
     assert set(fields) == fitur_skenario("B")
     assert len(fields) == 30
+    selectbox_keys = {w.key[len("B_"):] for w in at.selectbox if w.key and w.key.startswith("B_")}
+    number_keys = {w.key[len("B_"):] for w in at.number_input if w.key and w.key.startswith("B_")}
+
+    # Semua fitur kategorikal dan skala/kode ordinal memakai dropdown (st.selectbox)
+    expected_dropdowns = set(SCENARIOS["B"]["categorical"]) | {
+        "Medu", "Fedu", "traveltime", "studytime", "failures",
+        "famrel", "freetime", "goout", "Dalc", "Walc", "health",
+    }
+    assert selectbox_keys == expected_dropdowns
+    assert number_keys == {"age", "absences"}
+
     for name, widget in fields.items():
         spec = FEATURE_SPECS[name]
-        assert widget.label == spec["label"]
-        if spec["kind"] == "categorical":
-            assert list(widget.options) == list(spec["options"])
+        assert widget.label
+        if name in selectbox_keys:
+            expected_count = (
+                len(spec["options"])
+                if spec["kind"] == "categorical"
+                else (spec["max"] - spec["min"] + 1)
+            )
+            assert len(widget.options) == expected_count
+            assert all("—" in opt for opt in widget.options)
+            if spec["kind"] == "categorical":
+                assert widget.value in spec["options"]
+            else:
+                assert type(widget.value) is int
+                assert spec["min"] <= widget.value <= spec["max"]
         else:
             assert widget.min == spec["min"]
             assert widget.max == spec["max"]
+
+
+def test_dropdown_mengirim_kode_asli_ke_predict_grade(monkeypatch):
+    diterima = pasang_predict(monkeypatch, hasil=12.0)
+    at = jalankan_app()
+    fields = widget_fitur(at, "B")
+
+    pilihan_kode = {
+        "school": "MS",
+        "sex": "M",
+        "address": "R",
+        "famsize": "LE3",
+        "Pstatus": "A",
+        "Mjob": "teacher",
+        "Fjob": "health",
+        "reason": "reputation",
+        "guardian": "father",
+        "schoolsup": "yes",
+        "famsup": "no",
+        "paid": "yes",
+        "activities": "no",
+        "nursery": "no",
+        "higher": "no",
+        "internet": "no",
+        "romantic": "yes",
+        "Medu": 2,
+        "Fedu": 4,
+        "traveltime": 3,
+        "studytime": 4,
+        "failures": 1,
+        "famrel": 5,
+        "freetime": 2,
+        "goout": 4,
+        "Dalc": 2,
+        "Walc": 3,
+        "health": 5,
+    }
+    for name, code in pilihan_kode.items():
+        fields[name].select(code)
+    fields["age"].set_value(19)
+    fields["absences"].set_value(6)
+    at.button[0].click().run()
+
+    assert not at.exception
+    student = diterima["student"]
+    for name, expected_code in pilihan_kode.items():
+        assert student[name] == expected_code
+        assert type(student[name]) is type(expected_code)
+    assert student["age"] == 19 and type(student["age"]) is int
+    assert student["absences"] == 6 and type(student["absences"]) is int
 
 
 def test_skenario_b_tidak_menampilkan_g1_g2():
@@ -144,6 +216,30 @@ def test_skenario_a_menambah_g1_g2():
 def test_pilihan_model_sesuai_model_labels():
     model_box = pilihan(jalankan_app(), "Model")
     assert list(model_box.options) == [MODEL_LABELS[key] for key in MODEL_KEYS]
+
+
+@pytest.mark.parametrize("skenario", ["B", "A"])
+@pytest.mark.parametrize("model_key", MODEL_KEYS)
+def test_prediksi_nyata_semua_skenario_dan_model(monkeypatch, tmp_path, skenario, model_key):
+    import src.train as train_mod
+
+    models_dir = tmp_path / "trained_models"
+    monkeypatch.setattr(config, "MODELS_DIR", models_dir)
+    for key in MODEL_KEYS:
+        pipeline = train_mod.build_model(key, skenario)
+        df_train = train_mod.load_data()
+        X_tr, _X_te, y_tr, _y_te = train_mod.make_train_test_split(df_train, skenario)
+        pipeline.fit(X_tr, y_tr)
+        train_mod.save_model(pipeline, skenario, key)
+
+    at = jalankan_app()
+    pilihan(at, "Skenario").select(skenario).run()
+    pilihan(at, "Model").select(model_key).run()
+    at.button[0].click().run()
+
+    assert not at.exception
+    assert len(at.success) == 1
+    assert "dari 20" in at.success[0].value
 
 
 # ------------------------------------------------------------------
