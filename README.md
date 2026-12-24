@@ -2,7 +2,7 @@
 
 **Judul penelitian:** Implementasi Algoritma Machine Learning untuk Prediksi Nilai Akhir Siswa Berdasarkan Faktor Akademik dan Sosial.
 
-Tugas Besar mata kuliah Machine Learning (kelompok 3 orang).
+Tugas Besar mata kuliah Kecerdasan Tiruan (kelompok 3 orang).
 
 ## Deskripsi
 
@@ -52,19 +52,23 @@ student-performance-prediction/
 │   ├── config.py         # konfigurasi terpusat: path, fitur, skenario, model, FEATURE_SPECS
 │   ├── preprocessing.py  # pemuatan data, pembagian dataset (80:20), dan preprocessing
 │   ├── eda.py            # script EDA terstruktur (menghasilkan grafik & laporan ke outputs/)
-│   ├── train.py          # pelatihan model (pekerjaan Anggota 2 — kerangka kontrak)
-│   ├── evaluate.py       # evaluasi model (pekerjaan Anggota 2 — kerangka kontrak)
-│   └── predict.py        # prediksi satu siswa (pekerjaan Anggota 2 — kerangka kontrak)
-├── models/               # model terlatih .joblib (tidak di-Git; saat ini hanya .gitkeep)
+│   ├── train.py          # pelatihan model (Anggota 2)
+│   ├── evaluate.py       # evaluasi model (Anggota 2)
+│   └── predict.py        # prediksi satu siswa (Anggota 2)
+├── models/               # model terlatih .joblib (tidak di-Git)
 ├── outputs/              # grafik dan tabel hasil (tidak di-Git; grafik EDA dapat dibuat ulang)
 ├── app/
-│   └── app.py            # antarmuka Streamlit (pekerjaan Anggota 3 — halaman status awal)
+│   └── app.py            # antarmuka Streamlit (Anggota 3)
 ├── docs/
 │   ├── KONTRAK_MODUL.md  # kontrak input/output antarmodul
-│   ├── laporan/          # dokumen laporan (Anggota 3 — saat ini hanya .gitkeep)
-│   └── screenshots/      # tangkapan layar aplikasi (Anggota 3 — saat ini hanya .gitkeep)
+│   ├── laporan/          # dokumen laporan (Anggota 3)
+│   └── screenshots/      # tangkapan layar aplikasi (Anggota 3)
 ├── tests/
-│   └── test_preprocessing.py  # pengujian struktur proyek, config, preprocessing, dan anti-leakage
+│   ├── test_preprocessing.py   # pengujian struktur proyek, config, preprocessing, dan anti-leakage
+|   ├── test_train.py           # pengujian pembuatan model, pelatihan hanya pada data latih, simpan dan muat model
+|   ├── test_evaluate.py        # pengujian perhitungan MAE, MSE, RMSE, R² dan penyimpanan metrics_*.csv
+|   ├── test_predict.py         # pengujian validasi input, pembatasan prediksi 0–20, dan model yang belum ada
+|   └── test_app.py             # pengujian aplikasi Streamlit: form, skenario, pesan error, tab evaluasi
 ├── .github/
 │   └── PULL_REQUEST_TEMPLATE.md
 ├── .vscode/              # pengaturan VS Code yang dibagikan
@@ -109,26 +113,24 @@ Di VS Code: tekan `Ctrl+Shift+P`, pilih **Python: Select Interpreter**, lalu pil
 Jalankan seluruh perintah berikut dari folder utama proyek setelah virtual environment `.venv` diaktifkan:
 
 ```bash
-# Menjalankan pengujian preprocessing dan struktur proyek
+# Menjalankan seluruh pengujian
 python -m pytest -v
 
 # Menjalankan script EDA (menghasilkan outputs/eda_report.txt dan 8 grafik PNG di outputs/)
 python -m src.eda
 
-# Melatih model (MASIH DALAM PENGEMBANGAN — tugas Anggota 2, saat ini NotImplementedError)
+# Melatih model (menyimpan 6 model: 3 algoritma x 2 skenario ke models/)
 python -m src.train
 
-# Mengevaluasi model (MASIH DALAM PENGEMBANGAN — tugas Anggota 2, saat ini NotImplementedError)
+# Mengevaluasi model (menghitung MAE, MSE, RMSE, R² pada data uji, menyimpan outputs/metrics_A.csv dan outputs/metrics_B.csv)
 python -m src.evaluate
 
-# Menjalankan aplikasi Streamlit (MASIH DALAM PENGEMBANGAN — tugas Anggota 3, baru menampilkan halaman status)
+# Menjalankan aplikasi Streamlit (tab Prediksi dan tab Evaluasi model; jalankan train dan evaluate terlebih dahulu)
 streamlit run app/app.py
 ```
 
 Catatan:
 - Notebook [`notebooks/eda.ipynb`](notebooks/eda.ipynb) dapat dibuka di VS Code dengan kernel `.venv`. Verifikasi interaktif melalui Jupyter *Restart Kernel & Run All* belum dilakukan secara langsung karena paket `jupyter`/`nbconvert` tidak tercantum di [`requirements.txt`](requirements.txt).
-- Perintah `python -m src.train` dan `python -m src.evaluate` belum berfungsi karena modulnya masih berupa kerangka kontrak (`NotImplementedError`).
-- Perintah `streamlit run app/app.py` belum diuji eksekusinya pada audit terbaru; kode [`app/app.py`](app/app.py) saat ini baru menampilkan halaman status.
 
 ## Pembagian anggota kelompok
 
@@ -156,19 +158,21 @@ Aturan kolaborasi lengkap tersedia di [`CONTRIBUTING.md`](CONTRIBUTING.md), seda
 
 ### Anggota 2 — Machine Learning Engineer (`feat/model-training`)
 
-| Komponen | Status | Bukti pada repository |
+| Komponen | Status | Keterangan terverifikasi |
 |---|---|---|
-| [`src/train.py`](src/train.py) | **Belum diimplementasikan** | Branch `feat/model-training` masih pada commit awal `c121061`; fungsi masih melempar `NotImplementedError` |
-| [`src/evaluate.py`](src/evaluate.py) | **Belum diimplementasikan** | Hanya berisi kerangka kontrak fungsi (`NotImplementedError`) |
-| [`src/predict.py`](src/predict.py) | **Belum diimplementasikan** | Hanya berisi kerangka kontrak fungsi (`NotImplementedError`) |
-| Model terlatih (`models/`) & tabel evaluasi (`outputs/metrics_*.csv`) | **Belum ada** | Folder `models/` hanya berisi `.gitkeep`; belum ada file `.joblib` maupun `metrics_*.csv` |
+| [`src/train.py`](src/train.py) | **Selesai** | `python -m src.train` melatih Linear Regression, Decision Tree, dan Random Forest pada Skenario A dan B, lalu menyimpan 6 model `.joblib` |
+| [`src/evaluate.py`](src/evaluate.py) | **Selesai** | `python -m src.evaluate` menghitung MAE, MSE, RMSE, R² dan menyimpan `outputs/metrics_A.csv` dan `outputs/metrics_B.csv` |
+| [`src/predict.py`](src/predict.py) | **Selesai** | `predict_grade` memvalidasi input dan mengembalikan prediksi 0–20 |
+| Pengujian | **Selesai, teruji** | `tests/test_train.py`, `tests/test_evaluate.py`, dan `tests/test_predict.py` lulus bersama seluruh pengujian lain |
 
 ### Anggota 3 — Application & Documentation Developer (`feat/streamlit-interface`)
 
-| Komponen | Status | Bukti pada repository |
+| Komponen | Status | Keterangan terverifikasi |
 |---|---|---|
-| [`app/app.py`](app/app.py) | **Belum diimplementasikan penuh** | Branch `feat/streamlit-interface` masih pada commit awal `c121061`; baru menampilkan halaman status awal |
-| `docs/laporan/` & `docs/screenshots/` | **Belum dimulai** | Kedua folder baru berisi `.gitkeep` |
+| [`app/app.py`](app/app.py) | **Selesai** | Tab Prediksi (pilihan skenario dan model, informasi model, form 30/32 fitur) dan tab Evaluasi model (tabel dan grafik dari `outputs/metrics_*.csv`); seluruh prediksi dihitung oleh `predict_grade` |
+| [`tests/test_app.py`](tests/test_app.py) | **Selesai, teruji** | Pengujian aplikasi dengan `streamlit.testing`; seluruh pengujian proyek: `143 passed` |
+| `docs/screenshots/` | **<isi setelah screenshot form diperbarui>** | Tangkapan layar aplikasi |
+| `docs/laporan/` | **Selesai** | Laporan akhir tugas besar |
 
 ## Sumber dataset
 
